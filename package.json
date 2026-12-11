@@ -1,0 +1,20 @@
+{
+  "name": "airworthiness-radar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Airworthiness impact and release-gate checks for Jira engineering changes, on Atlassian Forge.",
+  "license": "MIT",
+  "author": "JIN GYU KIM",
+  "scripts": {
+    "test": "python3 tests/run_tests.py -v && python3 -m pytest tests/test_manifest.py -q",
+    "test:unit": "python3 tests/run_tests.py",
+    "test:manifest": "python3 -m pytest tests/test_manifest.py -q",
+    "seed": "python3 tools/seed_demo.py --help"
+  },
+  "dependencies": {
+    "@forge/api": "latest",
+    "@forge/bridge": "latest",
+    "@forge/react": "latest",
+    "react": "^18.3.1"
+  }
+}

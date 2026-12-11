@@ -1,0 +1,177 @@
+# Airworthiness Radar — Codegeist 2026 submission
+#
+# `app.id` is a placeholder. Running `forge register` once (before the first
+# `forge deploy`) replaces it with the real app ARI. See docs/DEPLOYMENT.md.
+app:
+  id: "ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000"
+  runtime:
+    name: nodejs22.x
+  rovo:
+    tag: awr
+    description: Airworthiness impact and release-gate checks for Jira engineering work
+    keywords:
+      - airworthiness
+      - compliance
+      - release-gate
+      - jira
+
+modules:
+  jira:projectPage:
+    - key: airworthiness-radar-page
+      resource: page
+      resolver:
+        function: resolver
+      render: native
+      title: Airworthiness Radar
+      icon: resource:assets;icon.svg
+      layout: native
+
+  jira:issuePanel:
+    - key: airworthiness-verdict-panel
+      resource: panel
+      resolver:
+        function: resolver
+      render: native
+      title: Airworthiness
+      icon: resource:assets;icon.svg
+
+  function:
+    - key: resolver
+      handler: index.resolver
+    - key: actionImpact
+      handler: index.actionImpact
+    - key: actionBlockedReleases
+      handler: index.actionBlockedReleases
+    - key: actionRecordDecision
+      handler: index.actionRecordDecision
+
+  action:
+    - key: airworthiness-impact
+      name: Airworthiness impact of a change
+      function: actionImpact
+      actionVerb: GET
+      description: >
+        Return the airworthiness verdict for one engineering change: whether it
+        blocks a release, which directives apply, and which linked work items are
+        still open. Use this whenever someone asks whether a change can ship.
+      inputs:
+        issueKey:
+          title: Jira issue key
+          type: string
+          required: true
+          description: Key of the change request, for example ENG-142.
+
+    - key: airworthiness-blocked-releases
+      name: List blocked releases
+      function: actionBlockedReleases
+      actionVerb: GET
+      description: >
+        List every engineering change in a Jira project that currently blocks a
+        release, with the reason codes behind each verdict.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: true
+          description: Key of the project that holds the airworthiness changes.
+        releaseDate:
+          title: Planned release date
+          type: string
+          required: false
+          description: ISO date (YYYY-MM-DD) the release is planned for. Defaults to today.
+
+    - key: airworthiness-record-decision
+      name: Record an airworthiness decision
+      function: actionRecordDecision
+      actionVerb: CREATE
+      description: >
+        Record a release decision (released or held) for one change. Writes an
+        audit record to app storage and a comment on the Jira issue.
+      inputs:
+        issueKey:
+          title: Jira issue key
+          type: string
+          required: true
+          description: Key of the change the decision is about.
+        decision:
+          title: Decision
+          type: string
+          required: true
+          description: Either "released" or "held".
+        note:
+          title: Note
+          type: string
+          required: false
+          description: Why the decision was taken.
+
+  rovo:agent:
+    - key: airworthiness-officer
+      name: Airworthiness Officer
+      description: Answers whether a Jira change is airworthy to release, and why.
+      icon: resource:assets;icon.svg
+      prompt: |
+        You are the Airworthiness Officer for an aircraft engineering team that
+        tracks changes in Jira. You answer one question well: can this change be
+        released, and what has to happen first?
+
+        Always ground your answer in the app's actions, never in memory of past
+        answers:
+        - Use airworthiness-impact with an issue key when asked about one change.
+        - Use airworthiness-blocked-releases with a project key when asked what is
+          holding the fleet or the release.
+        - Use airworthiness-record-decision only when the user explicitly asks you
+          to record a release or a hold, and repeat the decision back afterwards.
+
+        Report the verdict first (BLOCKED, REVIEW or CLEARED), then the findings in
+        plain language with the reason codes, then the artefact keys (directives,
+        work items, pages) that support each finding. Never describe a change as
+        cleared when the tool returned any blocking or review finding. If the tool
+        reports that Teamwork Graph data was unavailable, say that the linked
+        evidence was incomplete instead of assuming there is none.
+
+        You do not approve airworthiness. You show the evidence a licensed
+        engineer needs to approve it.
+      conversationStarters:
+        - Is ENG-142 cleared to release?
+        - What is blocking this week's release?
+        - Which directives are overdue on the fleet?
+      actions:
+        - airworthiness-impact
+        - airworthiness-blocked-releases
+        - airworthiness-record-decision
+      skills:
+        - airworthiness-impact-review
+
+  rovo:mcp:
+    - key: airworthiness-tools
+      name: Airworthiness Tools
+      tools:
+        - airworthiness-impact
+        - airworthiness-blocked-releases
+
+  rovo:skill:
+    - key: airworthiness-impact-review
+      source:
+        dir: skills/airworthiness-impact-review
+      dependencies:
+        tools:
+          - airworthiness-impact
+          - airworthiness-blocked-releases
+          - airworthiness-record-decision
+
+resources:
+  - key: page
+    path: src/ui/page
+  - key: panel
+    path: src/ui/panel
+  - key: assets
+    path: src/assets
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app
+    - read:graph:issue:jira
+    - read:graph:page:confluence
+    - read:graph:user:atlassian
