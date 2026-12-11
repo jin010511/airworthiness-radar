@@ -20,11 +20,14 @@ function textToAdf(text) {
  */
 export function createJiraService() {
   async function searchOnce(jql, fields, nextPageToken) {
-    const tokenPart = nextPageToken ? `&nextPageToken=${encodeURIComponent(nextPageToken)}` : '';
-    const response = await api.asUser().requestJira(
-      route`/rest/api/3/search/jql?jql=${jql}&fields=${fields.join(',')}&maxResults=${PAGE_SIZE}${tokenPart}`,
-      { headers: { Accept: 'application/json' } },
-    );
+    // `route` encodes interpolated values, so `&` must stay outside them: one
+    // template per case instead of concatenating a query fragment.
+    const path = nextPageToken
+      ? route`/rest/api/3/search/jql?jql=${jql}&fields=${fields.join(',')}&maxResults=${PAGE_SIZE}&nextPageToken=${nextPageToken}`
+      : route`/rest/api/3/search/jql?jql=${jql}&fields=${fields.join(',')}&maxResults=${PAGE_SIZE}`;
+    const response = await api.asUser().requestJira(path, {
+      headers: { Accept: 'application/json' },
+    });
     if (!response.ok) {
       const body = await response.text();
       throw new Error(`Jira search failed (${response.status}): ${body.slice(0, 300)}`);
