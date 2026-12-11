@@ -1,4 +1,4 @@
-import { storage } from '@forge/api';
+import { kvs } from '@forge/kvs';
 
 /**
  * Forge hosted storage only — no external database, no egress. Audit entries and
@@ -7,13 +7,13 @@ import { storage } from '@forge/api';
 export function createStore() {
   return {
     async get(key) {
-      return storage.get(key);
+      return kvs.get(key);
     },
     async set(key, value) {
-      await storage.set(key, value);
+      await kvs.set(key, value);
     },
     async remove(key) {
-      await storage.delete(key);
+      await kvs.delete(key);
     },
   };
 }

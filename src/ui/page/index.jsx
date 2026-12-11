@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { invoke, view } from '@forge/bridge';
-import {
+import ForgeReconciler, {
   Badge,
   Box,
   Button,
@@ -15,6 +15,7 @@ import {
   Stack,
   Text,
   Textfield,
+  useProductContext,
 } from '@forge/react';
 
 const VERDICT_APPEARANCE = { BLOCKED: 'removed', REVIEW: 'moved', CLEARED: 'success' };
@@ -91,7 +92,10 @@ function ChangeRow({ result, onSelect, expanded }) {
 }
 
 export default function AirworthinessRadarPage() {
-  const [context, setContext] = useState(null);
+  const productContext = useProductContext();
+  const [fallbackContext, setFallbackContext] = useState(null);
+  const context = productContext || fallbackContext;
+  const projectKey = context?.extension?.project?.key || context?.extension?.space?.key;
   const [releaseDate, setReleaseDate] = useState('');
   const [board, setBoard] = useState(null);
   const [error, setError] = useState(null);
@@ -101,14 +105,16 @@ export default function AirworthinessRadarPage() {
   const [csv, setCsv] = useState(null);
 
   useEffect(() => {
-    view.getContext().then(setContext).catch((cause) => setError(String(cause)));
-  }, []);
+    if (!productContext) {
+      view.getContext().then(setFallbackContext).catch((cause) => setError(String(cause)));
+    }
+  }, [productContext]);
 
   const load = useCallback(async () => {
-    if (!context) return;
+    if (!projectKey) return;
     setBusy(true);
     setError(null);
-    const payload = { action: 'getBoard', projectKey: context.extension?.project?.key };
+    const payload = { action: 'getBoard', projectKey };
     if (releaseDate) payload.releaseDate = releaseDate;
     const response = await invoke('resolver', payload);
     setBusy(false);
@@ -118,7 +124,7 @@ export default function AirworthinessRadarPage() {
       return;
     }
     setBoard(response);
-  }, [context, releaseDate]);
+  }, [projectKey, releaseDate]);
 
   useEffect(() => {
     load();
@@ -127,7 +133,7 @@ export default function AirworthinessRadarPage() {
   const saveBaseline = async () => {
     setBusy(true);
     setNotice(null);
-    const payload = { action: 'saveBaseline', projectKey: context.extension?.project?.key };
+    const payload = { action: 'saveBaseline', projectKey };
     if (releaseDate) payload.releaseDate = releaseDate;
     const response = await invoke('resolver', payload);
     setBusy(false);
@@ -143,7 +149,7 @@ export default function AirworthinessRadarPage() {
 
   const exportCsv = async () => {
     setBusy(true);
-    const payload = { action: 'exportCsv', projectKey: context.extension?.project?.key };
+    const payload = { action: 'exportCsv', projectKey };
     if (releaseDate) payload.releaseDate = releaseDate;
     const response = await invoke('resolver', payload);
     setBusy(false);
@@ -250,3 +256,9 @@ export default function AirworthinessRadarPage() {
     </Box>
   );
 }
+
+ForgeReconciler.render(
+  <React.StrictMode>
+    <AirworthinessRadarPage />
+  </React.StrictMode>,
+);

@@ -121,9 +121,11 @@ def test_ui_modules_are_wired(manifest):
             assert item["render"] == "native", f"{name}: expected UI Kit render"
             assert item["resolver"]["function"] in function_keys(manifest)
             resource = next(r for r in manifest["resources"] if r["key"] == item["resource"])
-            entry = ROOT / resource["path"] / "index.jsx"
+            entry = ROOT / resource["path"]
+            if entry.is_dir():
+                entry = entry / "index.jsx"
             assert entry.exists(), f"{name}: missing UI entry {entry}"
-            assert (ROOT / resource["path"] / "index.jsx").read_text(encoding="utf-8").count("export default") == 1
+            assert entry.read_text(encoding="utf-8").count("export default") == 1
 
 
 def test_icons_exist(manifest):

@@ -281,20 +281,27 @@ export function createHandlers(services) {
   async function resolver(request) {
     const payload = (request && request.payload) || {};
     const context = (request && request.context) || {};
-    const action = payload.action || 'getBoard';
+    const ext = context.extension || {};
+    const contextProjectKey = (ext.project && ext.project.key) || (ext.space && ext.space.key);
+    const merged = Object.assign(
+      {},
+      contextProjectKey ? { projectKey: contextProjectKey } : {},
+      payload,
+    );
+    const action = merged.action || 'getBoard';
     try {
       switch (action) {
         case 'getBoard':
-          return await getBoard(payload);
+          return await getBoard(merged);
         case 'getVerdict':
-          return await getVerdict(Object.assign({ cloudId: context.cloudId }, payload));
+          return await getVerdict(Object.assign({ cloudId: context.cloudId }, merged));
         case 'saveBaseline':
-          return await saveBaseline(payload);
+          return await saveBaseline(merged);
         case 'exportCsv':
-          return await exportCsv(payload);
+          return await exportCsv(merged);
         case 'recordDecision':
           return await recordDecision(
-            Object.assign({ accountId: context.accountId, cloudId: context.cloudId }, payload),
+            Object.assign({ accountId: context.accountId, cloudId: context.cloudId }, merged),
           );
         default:
           return { ok: false, error: `Unknown action "${action}".` };

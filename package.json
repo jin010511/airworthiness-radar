@@ -14,6 +14,7 @@
   "dependencies": {
     "@forge/api": "latest",
     "@forge/bridge": "latest",
+    "@forge/kvs": "^2.1.4",
     "@forge/react": "latest",
     "react": "^18.3.1"
   }

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { invoke, view } from '@forge/bridge';
-import {
+import ForgeReconciler, {
   Box,
   Button,
   Code,
@@ -133,3 +133,9 @@ export default function AirworthinessVerdictPanel() {
     </Box>
   );
 }
+
+ForgeReconciler.render(
+  <React.StrictMode>
+    <AirworthinessVerdictPanel />
+  </React.StrictMode>,
+);

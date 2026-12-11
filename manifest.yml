@@ -3,7 +3,7 @@
 # `app.id` is a placeholder. Running `forge register` once (before the first
 # `forge deploy`) replaces it with the real app ARI. See docs/DEPLOYMENT.md.
 app:
-  id: "ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000"
+  id: ari:cloud:ecosystem::app/d57172fb-70b1-4197-9324-d2143183413b
   runtime:
     name: nodejs22.x
   rovo:
@@ -52,8 +52,9 @@ modules:
       actionVerb: GET
       description: >
         Return the airworthiness verdict for one engineering change: whether it
-        blocks a release, which directives apply, and which linked work items are
-        still open. Use this whenever someone asks whether a change can ship.
+        blocks a release, which directives apply, and which linked work items
+        are still open. Use this whenever someone asks whether a change can
+        ship.
       inputs:
         issueKey:
           title: Jira issue key
@@ -161,9 +162,9 @@ modules:
 
 resources:
   - key: page
-    path: src/ui/page
+    path: src/ui/page/index.jsx
   - key: panel
-    path: src/ui/panel
+    path: src/ui/panel/index.jsx
   - key: assets
     path: src/assets
 
