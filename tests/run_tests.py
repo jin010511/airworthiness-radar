@@ -205,7 +205,7 @@ def main() -> int:
 
     print()
     print(f"{len(results) - len(failures)} passed, {len(failures)} failed, {len(results)} total")
-    return 0 if failures else 1
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":
