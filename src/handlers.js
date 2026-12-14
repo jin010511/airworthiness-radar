@@ -279,8 +279,12 @@ export function createHandlers(services) {
   }
 
   async function resolver(request) {
-    const payload = (request && request.payload) || {};
-    const context = (request && request.context) || {};
+    // Forge passes { payload, context } to a resolver, but a UI Kit invocation
+    // can arrive with the payload fields at the top level. Accept both shapes:
+    // reading only .payload silently turned every action into getBoard.
+    const envelope = request && typeof request === 'object' ? request : {};
+    const payload = envelope.payload && typeof envelope.payload === 'object' ? envelope.payload : envelope;
+    const context = envelope.context || {};
     const ext = context.extension || {};
     const contextProjectKey = (ext.project && ext.project.key) || (ext.space && ext.space.key);
     const merged = Object.assign(

@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { invoke, view } from '@forge/bridge';
 import ForgeReconciler, {
+  Badge,
   Box,
   Button,
   Code,
@@ -14,6 +15,14 @@ import ForgeReconciler, {
 } from '@forge/react';
 
 const VERDICT_APPEARANCE = { BLOCKED: 'removed', REVIEW: 'moved', CLEARED: 'success' };
+
+const SEVERITY_APPEARANCE = { blocking: 'removed', review: 'moved', advisory: 'default' };
+
+const VERDICT_NOTE = {
+  BLOCKED: 'Do not release this change yet. At least one blocking finding has to be cleared first.',
+  REVIEW: 'The gate cannot decide. The missing field is listed below — fill it in, then run the gate again.',
+  CLEARED: 'Nothing blocking. Advisory findings below are listed so nothing is a surprise later.',
+};
 
 export default function AirworthinessVerdictPanel() {
   const [issueKey, setIssueKey] = useState(null);
@@ -29,20 +38,34 @@ export default function AirworthinessVerdictPanel() {
     });
   }, []);
 
-  useEffect(() => {
-    if (!issueKey) return;
+  const loadVerdict = useCallback((key) => {
+    if (!key) return () => {};
+    let cancelled = false;
     setBusy(true);
-    invoke('resolver', { action: 'getVerdict', issueKey })
+    setError(null);
+    // The gate reads Jira and the Teamwork Graph. If either stops answering, the
+    // panel says so instead of spinning forever — a missing answer must never
+    // look like a clean verdict.
+    const timeout = new Promise((resolve) => {
+      setTimeout(() => resolve({ ok: false, error: 'The gate did not answer within 20 seconds. Run the gate again from the project page.' }), 20000);
+    });
+    Promise.race([invoke('resolver', { action: 'getVerdict', issueKey: key }), timeout])
       .then((response) => {
+        if (cancelled) return;
         if (!response || response.ok === false) {
           setError((response && response.error) || 'The verdict could not be loaded.');
           return;
         }
         setVerdict(response);
       })
-      .catch((cause) => setError(String(cause)))
-      .finally(() => setBusy(false));
-  }, [issueKey]);
+      .catch((cause) => !cancelled && setError(String(cause)))
+      .finally(() => !cancelled && setBusy(false));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => loadVerdict(issueKey), [issueKey, loadVerdict]);
 
   const record = async (decision) => {
     setBusy(true);
@@ -64,7 +87,14 @@ export default function AirworthinessVerdictPanel() {
     return (
       <Box padding="space.100">
         <SectionMessage appearance="error" title="Airworthiness">
-          <Text size="small">{error}</Text>
+          <Stack space="space.075">
+            <Text size="small">{error}</Text>
+            <Inline>
+              <Button appearance="subtle" isDisabled={busy} onClick={() => loadVerdict(issueKey)}>
+                {busy ? 'Checking…' : 'Check again'}
+              </Button>
+            </Inline>
+          </Stack>
         </SectionMessage>
       </Box>
     );
@@ -78,40 +108,64 @@ export default function AirworthinessVerdictPanel() {
     );
   }
 
+  const findings = verdict.findings || [];
+  const counts = findings.reduce(
+    (accumulated, finding) => {
+      if (finding.severity === 'blocking') accumulated.blocking += 1;
+      else if (finding.severity === 'review') accumulated.review += 1;
+      else accumulated.advisory += 1;
+      return accumulated;
+    },
+    { blocking: 0, review: 0, advisory: 0 },
+  );
+
   return (
     <Box padding="space.100">
-      <Stack space="space.100">
-        <Inline space="space.100" alignBlock="center">
-          <Lozenge appearance={VERDICT_APPEARANCE[verdict.verdict] || 'default'}>{verdict.verdict}</Lozenge>
-          <Heading size="xsmall">Release {verdict.releaseDate}</Heading>
-        </Inline>
+      <Stack space="space.150">
+        <Stack space="space.050">
+          <Inline space="space.100" alignBlock="center">
+            <Lozenge appearance={VERDICT_APPEARANCE[verdict.verdict] || 'default'}>{verdict.verdict}</Lozenge>
+            <Heading size="xsmall">Airworthiness</Heading>
+          </Inline>
+          <Inline space="space.075" alignBlock="center">
+            <Text size="small">Release {verdict.releaseDate}</Text>
+            {counts.blocking > 0 ? <Badge appearance="important">{`${counts.blocking} blocking`}</Badge> : null}
+            {counts.review > 0 ? <Badge appearance="added">{`${counts.review} review`}</Badge> : null}
+            {counts.advisory > 0 ? <Text size="small" color="color.text.subtlest">{`${counts.advisory} advisory`}</Text> : null}
+          </Inline>
+        </Stack>
 
-        {verdict.findings.length === 0 ? (
-          <Text size="small">No blocking findings. Every linked directive is closed or out of scope.</Text>
+        <Text size="small">{VERDICT_NOTE[verdict.verdict] || ''}</Text>
+
+        {findings.length === 0 ? (
+          <Text size="small">No findings. Every linked directive is closed or out of scope.</Text>
         ) : (
-          <Stack space="space.050">
-            {verdict.findings.slice(0, 4).map((finding) => (
-              <Inline key={`${finding.code}-${finding.title}`} space="space.075" alignBlock="start">
+          <Stack space="space.075">
+            {findings.slice(0, 4).map((finding) => (
+              <Inline key={`${finding.code}-${finding.title}`} space="space.075" alignBlock="center">
+                <Lozenge appearance={SEVERITY_APPEARANCE[finding.severity] || 'default'}>{finding.severity}</Lozenge>
                 <Code>{finding.code}</Code>
                 <Text size="small">{finding.title}</Text>
               </Inline>
             ))}
-            {verdict.findings.length > 4 ? (
-              <Text size="small">+{verdict.findings.length - 4} more on the project page.</Text>
+            {findings.length > 4 ? (
+              <Text size="small" color="color.text.subtlest">
+                {`+${findings.length - 4} more on the project page`}
+              </Text>
             ) : null}
           </Stack>
         )}
 
-        <Text size="small">
+        <Text size="small" color="color.text.subtlest">
           {verdict.coverage?.twg?.status === 'ok'
             ? `Teamwork Graph checked: ${verdict.coverage.twg.blockedBy} blocker(s), ${verdict.coverage.twg.linked} linked item(s).`
             : `Teamwork Graph: ${verdict.coverage?.twg?.status || 'unknown'}${verdict.coverage?.twg?.reason ? ` (${verdict.coverage.twg.reason})` : ''}`}
         </Text>
 
         {verdict.recorded ? (
-          <SectionMessage appearance="success" title="Recorded">
+          <SectionMessage appearance="confirmation" title="Decision recorded">
             <Text size="small">
-              {verdict.recorded.decision} at {verdict.recorded.at}
+              {`${verdict.recorded.decision} at ${verdict.recorded.at}`}
             </Text>
           </SectionMessage>
         ) : (
@@ -125,9 +179,8 @@ export default function AirworthinessVerdictPanel() {
           </Inline>
         )}
 
-        <Text size="small">
-          Fingerprint {verdict.fingerprint.slice(0, 16)} · project {verdict.projectKey} · release{' '}
-          {verdict.releaseDate}
+        <Text size="small" color="color.text.subtlest">
+          Fingerprint {(verdict.fingerprint || '').slice(0, 16)} · project {verdict.projectKey} · release {verdict.releaseDate}
         </Text>
       </Stack>
     </Box>

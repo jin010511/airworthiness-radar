@@ -231,6 +231,19 @@ test('handlers: a forced release with a note is recorded and commented', async (
   assertIncludes(services.calls.comments[0].text, 'Fingerprint:');
 });
 
+test('handlers: a resolver call with the payload at the top level still dispatches actions', async () => {
+  const handlers = createHandlers(makeServices());
+  const response = await handlers.resolver({
+    action: 'exportCsv',
+    projectKey: 'ENG',
+    releaseDate: '2027-01-15',
+    context: { extension: { project: { key: 'ENG' } } },
+  });
+  assertEqual(response.ok, true);
+  assertEqual(response.filename, 'airworthiness-ENG-2027-01-15.csv');
+  assertIncludes(response.csv, 'ENG-142');
+});
+
 test('handlers: CSV export names the board', async () => {
   const handlers = createHandlers(makeServices());
   const response = await handlers.resolver({
