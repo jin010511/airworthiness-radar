@@ -278,12 +278,34 @@ export function createHandlers(services) {
     return { ok: true, entry, comment };
   }
 
+  // The invocation shape reaches a resolver differently depending on how it was
+  // called: { payload } from the Forge runtime, the payload itself, or the payload
+  // as a JSON string. Accept all three - reading only one silently ran getBoard
+  // for every button.
+  function readPayload(envelope) {
+    const candidates = [envelope.payload, envelope];
+    for (const candidate of candidates) {
+      if (candidate && typeof candidate === 'object' && typeof candidate.action === 'string') return candidate;
+    }
+    for (const candidate of candidates) {
+      if (typeof candidate === 'string' && candidate.trim().startsWith('{')) {
+        try {
+          const parsed = JSON.parse(candidate);
+          if (parsed && typeof parsed === 'object') return parsed;
+        } catch (error) {
+          return envelope;
+        }
+      }
+    }
+    return envelope.payload && typeof envelope.payload === 'object' ? envelope.payload : envelope;
+  }
+
   async function resolver(request) {
     // Forge passes { payload, context } to a resolver, but a UI Kit invocation
     // can arrive with the payload fields at the top level. Accept both shapes:
     // reading only .payload silently turned every action into getBoard.
     const envelope = request && typeof request === 'object' ? request : {};
-    const payload = envelope.payload && typeof envelope.payload === 'object' ? envelope.payload : envelope;
+    const payload = readPayload(envelope);
     const context = envelope.context || {};
     const ext = context.extension || {};
     const contextProjectKey = (ext.project && ext.project.key) || (ext.space && ext.space.key);
